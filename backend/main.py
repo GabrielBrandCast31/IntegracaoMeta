@@ -14,16 +14,19 @@ from pathlib import Path
 
 import httpx
 from dotenv import load_dotenv
-from fastapi import FastAPI, HTTPException
+from fastapi import Depends, FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 
 import ai_analysis
 import analysis
+import auth
 import meta_client
 
 load_dotenv()
+auth.init_db()
 
 API_VERSION = os.getenv("META_API_VERSION", "v23.0")
 FRONTEND_DIR = Path(__file__).resolve().parent.parent / "frontend"
@@ -57,6 +60,35 @@ class AnalyzeRequest(BaseModel):
     question: str
     campaigns: list[dict]
     currency: str = "BRL"
+
+
+class RegisterRequest(BaseModel):
+    name: str
+    email: str
+    password: str
+    admin_password: str
+
+
+class LoginRequest(BaseModel):
+    email: str
+    password: str
+
+
+# Validacao de JWT nas rotas protegidas.
+_bearer = HTTPBearer(auto_error=False)
+
+
+def require_auth(
+    creds: HTTPAuthorizationCredentials | None = Depends(_bearer),
+) -> dict:
+    """Dependencia que exige um JWT valido. Devolve o payload do token."""
+    payload = auth.verify_token(creds.credentials) if creds else None
+    if not payload:
+        raise HTTPException(
+            status_code=401,
+            detail="Sessão inválida ou expirada. Faça login novamente.",
+        )
+    return payload
 
 
 def _to_int(v) -> int:
@@ -110,8 +142,34 @@ async def health():
     return {"status": "ok", "ai_enabled": ai_analysis.is_available(), "meta_api": API_VERSION}
 
 
+@app.post("/api/auth/register")
+async def auth_register(req: RegisterRequest):
+    """Cadastra um funcionario. Protegido pela senha de administrador."""
+    try:
+        user = auth.register_user(req.name, req.email, req.password, req.admin_password)
+    except auth.AuthError as e:
+        raise HTTPException(status_code=400, detail=str(e))
+    return {"ok": True, "user": user}
+
+
+@app.post("/api/auth/login")
+async def auth_login(req: LoginRequest):
+    """Valida e-mail/senha e devolve o JWT de acesso."""
+    try:
+        token = auth.login(req.email, req.password)
+    except auth.AuthError as e:
+        raise HTTPException(status_code=401, detail=str(e))
+    return {"token": token}
+
+
+@app.get("/api/auth/me")
+async def auth_me(user: dict = Depends(require_auth)):
+    """Confirma se o JWT enviado ainda e valido (usado para proteger o app)."""
+    return {"name": user.get("name"), "email": user.get("email")}
+
+
 @app.post("/api/dashboard")
-async def get_dashboard(req: DashboardRequest):
+async def get_dashboard(req: DashboardRequest, user: dict = Depends(require_auth)):
     """Busca campanhas e metricas no Meta e devolve tudo pronto para o dashboard."""
     token = req.access_token.strip()
     account_id = req.account_id.strip().replace("act_", "")
@@ -147,7 +205,7 @@ async def get_dashboard(req: DashboardRequest):
 
 
 @app.post("/api/overview")
-async def get_overview(req: OverviewRequest):
+async def get_overview(req: OverviewRequest, user: dict = Depends(require_auth)):
     """Busca todas as contas (clientes) do token e devolve campanhas + metricas.
 
     Cada conta de anuncios e tratada como um cliente. Quando account_ids vem
@@ -203,7 +261,7 @@ async def get_overview(req: OverviewRequest):
 
 
 @app.post("/api/analyze")
-async def analyze(req: AnalyzeRequest):
+async def analyze(req: AnalyzeRequest, user: dict = Depends(require_auth)):
     """Responde uma pergunta de analise sobre as campanhas filtradas.
 
     Usa a Claude API quando ANTHROPIC_API_KEY esta configurada; caso contrario
