@@ -98,6 +98,8 @@ def build_campaigns(raw_campaigns: list[dict], raw_insights: list[dict]) -> list
             results, results_label = link_clicks, "Cliques no link"
 
         cpa = spend / results if results else 0.0
+        # Taxa de conversao: resultados sobre cliques (proxy de eficiencia do funil).
+        conv_rate = results / clicks * 100 if (clicks := int(_to_float(ins.get("clicks")))) else 0.0
 
         result.append({
             "id": c.get("id"),
@@ -121,6 +123,7 @@ def build_campaigns(raw_campaigns: list[dict], raw_insights: list[dict]) -> list
             "results": round(results, 2),
             "results_label": results_label,
             "cpa": round(cpa, 2),
+            "conv_rate": round(conv_rate, 2),
         })
 
     return result

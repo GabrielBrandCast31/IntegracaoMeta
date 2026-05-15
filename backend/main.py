@@ -8,6 +8,7 @@ Endpoints:
 Tambem serve o frontend estatico (pasta ../frontend) na raiz.
 """
 
+import asyncio
 import os
 from pathlib import Path
 
@@ -38,12 +39,18 @@ app.add_middleware(
 )
 
 
-# ----------------------------- modelos de request -----------------------------
 
 class DashboardRequest(BaseModel):
     access_token: str
     account_id: str
     date_preset: str = "last_30d"
+
+
+class OverviewRequest(BaseModel):
+    access_token: str
+    date_preset: str = "last_30d"
+    # Opcional: limita a busca a estas contas. Vazio = todas as contas do token.
+    account_ids: list[str] = []
 
 
 class AnalyzeRequest(BaseModel):
@@ -52,7 +59,51 @@ class AnalyzeRequest(BaseModel):
     currency: str = "BRL"
 
 
-# -------------------------------- endpoints -----------------------------------
+def _to_int(v) -> int:
+    try:
+        return int(v)
+    except (TypeError, ValueError):
+        return 0
+
+
+async def _load_client(
+    http: httpx.AsyncClient, acc: dict, token: str, date_preset: str, sem: asyncio.Semaphore
+) -> dict:
+    """Monta o objeto de um cliente (conta de anuncios) com campanhas e metricas.
+
+    Um erro em uma conta (permissao, etc.) nao derruba as demais: fica em "error".
+    O semaforo limita quantas contas sao consultadas ao mesmo tempo.
+    """
+    account_id = str(acc.get("account_id") or acc.get("id", "")).replace("act_", "")
+    error = None
+    campaigns: list[dict] = []
+    try:
+        async with sem:
+            raw_campaigns, raw_insights = await asyncio.gather(
+                meta_client.fetch_campaigns(http, API_VERSION, account_id, token),
+                meta_client.fetch_campaign_insights(
+                    http, API_VERSION, account_id, token, date_preset
+                ),
+            )
+        campaigns = analysis.build_campaigns(raw_campaigns, raw_insights)
+    except meta_client.MetaAPIError as e:
+        error = str(e)
+    except httpx.HTTPError:
+        error = "Falha de conexão com a conta."
+
+    return {
+        "account_id": account_id,
+        "name": acc.get("name") or account_id,
+        "currency": acc.get("currency") or "BRL",
+        "account_status": _to_int(acc.get("account_status")),
+        "amount_spent": meta_client.cents(acc.get("amount_spent")),
+        "spend_cap": meta_client.cents(acc.get("spend_cap")),
+        "balance": meta_client.cents(acc.get("balance")),
+        "campaigns": campaigns,
+        "summary": analysis.build_summary(campaigns),
+        "error": error,
+    }
+
 
 @app.get("/api/health")
 async def health():
@@ -93,6 +144,62 @@ async def get_dashboard(req: DashboardRequest):
         "summary": analysis.build_summary(campaigns),
         "insights": analysis.auto_insights(campaigns),
     }
+
+
+@app.post("/api/overview")
+async def get_overview(req: OverviewRequest):
+    """Busca todas as contas (clientes) do token e devolve campanhas + metricas.
+
+    Cada conta de anuncios e tratada como um cliente. Quando account_ids vem
+    vazio, lista todas as contas que o token consegue acessar.
+    """
+    token = req.access_token.strip()
+    if not token:
+        raise HTTPException(status_code=400, detail="Informe o access token.")
+
+    try:
+        async with httpx.AsyncClient(timeout=120) as client:
+            ids = [a.strip().replace("act_", "") for a in req.account_ids if a.strip()]
+            if ids:
+                accounts = list(await asyncio.gather(
+                    *[meta_client.fetch_account(client, API_VERSION, i, token) for i in ids]
+                ))
+            else:
+                # Caminho principal: contas dos Business Managers do token
+                # (contas proprias + de clientes da agencia). Sem Business,
+                # cai no me/adaccounts.
+                businesses = await meta_client.fetch_businesses(client, API_VERSION, token)
+                if businesses:
+                    groups = await asyncio.gather(*[
+                        meta_client.fetch_business_accounts(
+                            client, API_VERSION, b["id"], token
+                        )
+                        for b in businesses
+                    ])
+                    by_id: dict[str, dict] = {}
+                    for group in groups:
+                        for acc in group:
+                            by_id[acc["account_id"]] = acc
+                    accounts = list(by_id.values())
+                else:
+                    accounts = await meta_client.fetch_ad_accounts(client, API_VERSION, token)
+
+            sem = asyncio.Semaphore(8)
+            clients = await asyncio.gather(
+                *[_load_client(client, acc, token, req.date_preset, sem) for acc in accounts]
+            )
+    except meta_client.MetaAPIError as e:
+        raise HTTPException(status_code=400, detail=str(e))
+    except httpx.HTTPError:
+        raise HTTPException(status_code=502, detail="Falha de conexão com a API do Meta.")
+
+    if not clients:
+        raise HTTPException(
+            status_code=400,
+            detail="Nenhuma conta de anúncios encontrada para este token.",
+        )
+
+    return {"date_preset": req.date_preset, "clients": list(clients)}
 
 
 @app.post("/api/analyze")
