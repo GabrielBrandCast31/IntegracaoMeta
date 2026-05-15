@@ -1,0 +1,127 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Dashboard Meta Ads</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <span class="logo">◆</span>
+      <h1>Dashboard Meta Ads</h1>
+    </div>
+    <span id="account-name" class="account-name"></span>
+  </header>
+
+  <!-- Painel de conexão -->
+  <section class="panel connect-panel">
+    <div class="field">
+      <label for="token">Access Token do Facebook</label>
+      <input type="password" id="token" placeholder="Cole aqui o seu access token" autocomplete="off" />
+    </div>
+    <div class="field field-sm">
+      <label for="account">ID da conta de anúncios</label>
+      <input type="text" id="account" placeholder="ex: 2482818318542669" />
+    </div>
+    <div class="field field-sm">
+      <label for="period">Período</label>
+      <select id="period">
+        <option value="today">Hoje</option>
+        <option value="yesterday">Ontem</option>
+        <option value="last_7d">Últimos 7 dias</option>
+        <option value="last_14d">Últimos 14 dias</option>
+        <option value="last_30d" selected>Últimos 30 dias</option>
+        <option value="last_90d">Últimos 90 dias</option>
+        <option value="this_month">Este mês</option>
+        <option value="last_month">Mês passado</option>
+        <option value="maximum">Máximo</option>
+      </select>
+    </div>
+    <button id="load-btn" class="btn-primary">Carregar campanhas</button>
+  </section>
+
+  <p id="status-msg" class="status-msg"></p>
+
+  <!-- Conteúdo do dashboard -->
+  <main id="dashboard" class="hidden">
+    <!-- KPIs -->
+    <section id="kpis" class="kpi-grid"></section>
+
+    <!-- Filtros -->
+    <section class="panel filters">
+      <div class="field field-sm">
+        <label for="filter-status">Status</label>
+        <select id="filter-status">
+          <option value="ACTIVE" selected>Apenas ativas</option>
+          <option value="ALL">Todas</option>
+          <option value="PAUSED">Pausadas</option>
+        </select>
+      </div>
+      <div class="field field-sm">
+        <label for="filter-client">Cliente</label>
+        <select id="filter-client"><option value="ALL">Todos os clientes</option></select>
+      </div>
+      <div class="field">
+        <label for="filter-search">Buscar campanha</label>
+        <input type="text" id="filter-search" placeholder="Filtrar por nome..." />
+      </div>
+      <span id="filter-count" class="filter-count"></span>
+    </section>
+
+    <div class="columns">
+      <!-- Tabela de campanhas -->
+      <section class="panel table-panel">
+        <h2>Campanhas</h2>
+        <div class="table-wrap">
+          <table id="campaigns-table">
+            <thead>
+              <tr>
+                <th>Campanha</th><th>Cliente</th><th>Status</th>
+                <th>Orçamento</th><th>Investido</th><th>Impressões</th>
+                <th>Cliques</th><th>CTR</th><th>CPC</th>
+                <th>Resultados</th><th>Compras</th><th>Receita</th>
+                <th>ROAS</th><th>CPA</th>
+              </tr>
+            </thead>
+            <tbody></tbody>
+          </table>
+        </div>
+      </section>
+
+      <!-- Insights automáticos -->
+      <aside class="panel insights-panel">
+        <h2>Insights automáticos</h2>
+        <ul id="insights-list"></ul>
+      </aside>
+    </div>
+
+    <!-- Perguntas / análise -->
+    <section class="panel qa-panel">
+      <h2>Análise inteligente <span id="ai-badge" class="badge"></span></h2>
+      <p class="qa-hint">
+        Pergunte sobre as campanhas filtradas. Ex.: "Quais campanhas devo escalar?",
+        "Onde estou desperdiçando verba?", "Compare o desempenho por cliente".
+      </p>
+      <div class="qa-input">
+        <textarea id="question" rows="2" placeholder="Digite sua pergunta..."></textarea>
+        <button id="ask-btn" class="btn-primary">Analisar</button>
+      </div>
+      <div class="qa-suggestions">
+        <button class="chip" data-q="Quais campanhas devo escalar e por quê?">Campanhas para escalar</button>
+        <button class="chip" data-q="Onde estou desperdiçando verba?">Desperdício de verba</button>
+        <button class="chip" data-q="Compare o desempenho por cliente">Desempenho por cliente</button>
+        <button class="chip" data-q="Faça um resumo geral da performance">Resumo geral</button>
+      </div>
+      <div id="answer" class="answer hidden"></div>
+    </section>
+  </main>
+
+  <footer class="footer">
+    O token é guardado apenas no seu navegador e enviado direto ao backend para consultar a API do Meta.
+  </footer>
+
+  <script src="app.js"></script>
+</body>
+</html>
