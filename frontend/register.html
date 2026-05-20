@@ -1,0 +1,60 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Cadastrar funcionário — Dashboard Meta Ads</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body class="auth-body">
+  <div class="auth-card">
+    <div class="auth-brand">
+      <span class="logo">◆</span>
+      <h1>Cadastro de funcionários</h1>
+    </div>
+    <p class="auth-sub">Área restrita ao administrador</p>
+
+    <!-- Etapa 1: senha de administrador -->
+    <form id="gate-form" class="auth-form">
+      <p class="auth-hint">
+        Esta página cria novos acessos ao dashboard. Informe a senha de
+        administrador para continuar.
+      </p>
+      <div class="field">
+        <label for="admin-pass">Senha de administrador</label>
+        <input type="password" id="admin-pass" autocomplete="off" required />
+      </div>
+      <button type="submit" class="btn-primary auth-btn">Continuar</button>
+    </form>
+
+    <!-- Etapa 2: dados do funcionário -->
+    <form id="register-form" class="auth-form hidden">
+      <p class="auth-hint">
+        Preencha os dados do funcionário. Ele entrará no dashboard com este
+        e-mail e senha.
+      </p>
+      <div class="field">
+        <label for="reg-name">Nome do funcionário</label>
+        <input type="text" id="reg-name" autocomplete="off" required />
+      </div>
+      <div class="field">
+        <label for="reg-email">E-mail</label>
+        <input type="email" id="reg-email" autocomplete="off" required />
+      </div>
+      <div class="field">
+        <label for="reg-password">Senha de acesso <small>(mín. 6 caracteres)</small></label>
+        <input type="password" id="reg-password" autocomplete="new-password" minlength="6" required />
+      </div>
+      <button type="submit" id="register-btn" class="btn-primary auth-btn">Cadastrar funcionário</button>
+    </form>
+
+    <p id="msg" class="auth-msg"></p>
+
+    <p class="auth-foot">
+      <a href="login.html">Voltar para o login</a>
+    </p>
+  </div>
+
+  <script src="auth.js"></script>
+</body>
+</html>

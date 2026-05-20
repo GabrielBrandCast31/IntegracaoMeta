@@ -3,8 +3,14 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Dashboard Meta Ads</title>
+  <title>Dashboard Meta Ads — Brandcast</title>
   <link rel="stylesheet" href="style.css" />
+  <!-- Proteção: sem token JWT, vai direto para o login (antes de renderizar). -->
+  <script>
+    if (!localStorage.getItem("auth_token")) {
+      window.location.replace("login.html");
+    }
+  </script>
 </head>
 <body>
   <header class="topbar">
@@ -12,7 +18,11 @@
       <span class="logo">◆</span>
       <h1>Dashboard Meta Ads</h1>
     </div>
-    <span id="account-name" class="account-name"></span>
+    <div class="topbar-right">
+      <span id="account-name" class="account-name"></span>
+      <span id="user-name" class="user-name"></span>
+      <button id="logout-btn" class="btn-ghost">Sair</button>
+    </div>
   </header>
 
   <!-- Painel de conexão -->
@@ -20,10 +30,6 @@
     <div class="field">
       <label for="token">Access Token do Facebook</label>
       <input type="password" id="token" placeholder="Cole aqui o seu access token" autocomplete="off" />
-    </div>
-    <div class="field field-sm">
-      <label for="account">ID da conta de anúncios</label>
-      <input type="text" id="account" placeholder="ex: 2482818318542669" />
     </div>
     <div class="field field-sm">
       <label for="period">Período</label>
@@ -39,39 +45,123 @@
         <option value="maximum">Máximo</option>
       </select>
     </div>
-    <button id="load-btn" class="btn-primary">Carregar campanhas</button>
+    <button id="load-btn" class="btn-primary">Carregar clientes</button>
   </section>
 
   <p id="status-msg" class="status-msg"></p>
 
-  <!-- Conteúdo do dashboard -->
-  <main id="dashboard" class="hidden">
-    <!-- KPIs -->
-    <section id="kpis" class="kpi-grid"></section>
+  <!-- Navegação entre telas -->
+  <nav id="tabs" class="tabs hidden">
+    <button class="tab active" data-view="overview">Visão Geral</button>
+    <button class="tab" data-view="clients">Clientes</button>
+    <button class="tab" data-view="campaigns">Campanhas</button>
+  </nav>
 
-    <!-- Filtros -->
-    <section class="panel filters">
-      <div class="field field-sm">
-        <label for="filter-status">Status</label>
-        <select id="filter-status">
-          <option value="ACTIVE" selected>Apenas ativas</option>
-          <option value="ALL">Todas</option>
-          <option value="PAUSED">Pausadas</option>
-        </select>
+  <main id="dashboard" class="hidden">
+    <!-- ===================== VISÃO GERAL ===================== -->
+    <section id="view-overview" class="view">
+      <section id="kpis" class="kpi-grid"></section>
+
+      <section class="panel critical-panel">
+        <h2>🚨 Clientes críticos — saldo acabando</h2>
+        <p class="panel-hint">
+          Saldo estimado por cliente. Avise antes de zerar: mande o boleto de recarga.
+        </p>
+        <div id="critical-list" class="critical-list"></div>
+      </section>
+
+      <div class="panel-grid">
+        <section class="panel mini-panel">
+          <h2>🏆 Melhores campanhas <small>(ROAS)</small></h2>
+          <ul id="best-campaigns" class="mini-list"></ul>
+        </section>
+        <section class="panel mini-panel">
+          <h2>⚠️ Piores campanhas <small>(ROAS)</small></h2>
+          <ul id="worst-campaigns" class="mini-list"></ul>
+        </section>
+        <section class="panel mini-panel">
+          <h2>🎯 Maiores taxas de conversão</h2>
+          <ul id="best-conv" class="mini-list"></ul>
+        </section>
+        <section class="panel mini-panel">
+          <h2>🐌 Menores taxas de conversão</h2>
+          <ul id="worst-conv" class="mini-list"></ul>
+        </section>
+        <section class="panel mini-panel wide">
+          <h2>⏸️ Campanhas paradas / sem entrega</h2>
+          <ul id="stopped-campaigns" class="mini-list"></ul>
+        </section>
+        <section class="panel mini-panel">
+          <h2>💡 Insights automáticos</h2>
+          <ul id="insights-list" class="mini-list"></ul>
+        </section>
       </div>
-      <div class="field field-sm">
-        <label for="filter-client">Cliente</label>
-        <select id="filter-client"><option value="ALL">Todos os clientes</option></select>
-      </div>
-      <div class="field">
-        <label for="filter-search">Buscar campanha</label>
-        <input type="text" id="filter-search" placeholder="Filtrar por nome..." />
-      </div>
-      <span id="filter-count" class="filter-count"></span>
+
+      <section class="panel qa-panel">
+        <h2>Análise inteligente <span id="ai-badge" class="badge"></span></h2>
+        <p class="panel-hint">
+          Pergunte sobre todas as campanhas de todos os clientes.
+        </p>
+        <div class="qa-input">
+          <textarea id="question" rows="2" placeholder="Digite sua pergunta..."></textarea>
+          <button id="ask-btn" class="btn-primary">Analisar</button>
+        </div>
+        <div class="qa-suggestions">
+          <button class="chip" data-q="Quais clientes estão com problemas de desempenho?">Clientes com problema</button>
+          <button class="chip" data-q="Quais campanhas devo escalar e por quê?">Campanhas para escalar</button>
+          <button class="chip" data-q="Onde estou desperdiçando verba?">Desperdício de verba</button>
+          <button class="chip" data-q="Faça um resumo geral da performance">Resumo geral</button>
+        </div>
+        <div id="answer" class="answer hidden"></div>
+      </section>
     </section>
 
-    <div class="columns">
-      <!-- Tabela de campanhas -->
+    <!-- ===================== CLIENTES ===================== -->
+    <section id="view-clients" class="view hidden">
+      <section class="panel">
+        <h2>Clientes</h2>
+        <p class="panel-hint">
+          Uma conta de anúncios = um cliente. Clique em <strong>Saldo</strong> para
+          cadastrar o valor recarregado e a data — o painel desconta o gasto e avisa
+          quando estiver acabando.
+        </p>
+        <div class="table-wrap">
+          <table id="clients-table">
+            <thead>
+              <tr>
+                <th>Cliente</th><th>Status</th><th>Campanhas</th>
+                <th>Investido</th><th>Receita</th><th>ROAS</th>
+                <th>Compras</th><th>Saldo restante</th><th>Origem</th><th></th>
+              </tr>
+            </thead>
+            <tbody></tbody>
+          </table>
+        </div>
+      </section>
+    </section>
+
+    <!-- ===================== CAMPANHAS ===================== -->
+    <section id="view-campaigns" class="view hidden">
+      <section class="panel filters">
+        <div class="field field-sm">
+          <label for="filter-status">Status</label>
+          <select id="filter-status">
+            <option value="ACTIVE" selected>Apenas ativas</option>
+            <option value="ALL">Todas</option>
+            <option value="PAUSED">Pausadas</option>
+          </select>
+        </div>
+        <div class="field field-sm">
+          <label for="filter-client">Cliente</label>
+          <select id="filter-client"><option value="ALL">Todos os clientes</option></select>
+        </div>
+        <div class="field">
+          <label for="filter-search">Buscar campanha</label>
+          <input type="text" id="filter-search" placeholder="Filtrar por nome..." />
+        </div>
+        <span id="filter-count" class="filter-count"></span>
+      </section>
+
       <section class="panel table-panel">
         <h2>Campanhas</h2>
         <div class="table-wrap">
@@ -80,7 +170,7 @@
               <tr>
                 <th>Campanha</th><th>Cliente</th><th>Status</th>
                 <th>Orçamento</th><th>Investido</th><th>Impressões</th>
-                <th>Cliques</th><th>CTR</th><th>CPC</th>
+                <th>Cliques</th><th>CTR</th><th>Conv.</th>
                 <th>Resultados</th><th>Compras</th><th>Receita</th>
                 <th>ROAS</th><th>CPA</th>
               </tr>
@@ -89,34 +179,32 @@
           </table>
         </div>
       </section>
-
-      <!-- Insights automáticos -->
-      <aside class="panel insights-panel">
-        <h2>Insights automáticos</h2>
-        <ul id="insights-list"></ul>
-      </aside>
-    </div>
-
-    <!-- Perguntas / análise -->
-    <section class="panel qa-panel">
-      <h2>Análise inteligente <span id="ai-badge" class="badge"></span></h2>
-      <p class="qa-hint">
-        Pergunte sobre as campanhas filtradas. Ex.: "Quais campanhas devo escalar?",
-        "Onde estou desperdiçando verba?", "Compare o desempenho por cliente".
-      </p>
-      <div class="qa-input">
-        <textarea id="question" rows="2" placeholder="Digite sua pergunta..."></textarea>
-        <button id="ask-btn" class="btn-primary">Analisar</button>
-      </div>
-      <div class="qa-suggestions">
-        <button class="chip" data-q="Quais campanhas devo escalar e por quê?">Campanhas para escalar</button>
-        <button class="chip" data-q="Onde estou desperdiçando verba?">Desperdício de verba</button>
-        <button class="chip" data-q="Compare o desempenho por cliente">Desempenho por cliente</button>
-        <button class="chip" data-q="Faça um resumo geral da performance">Resumo geral</button>
-      </div>
-      <div id="answer" class="answer hidden"></div>
     </section>
   </main>
+
+  <!-- Modal de cadastro de saldo -->
+  <div id="saldo-modal" class="modal hidden">
+    <div class="modal-box">
+      <h3 id="saldo-modal-title">Saldo do cliente</h3>
+      <p class="panel-hint">
+        Informe o valor recarregado e a data. O painel subtrai o gasto do período
+        selecionado a partir dessa data.
+      </p>
+      <div class="field">
+        <label for="saldo-valor">Valor recarregado (R$)</label>
+        <input type="number" id="saldo-valor" step="0.01" min="0" placeholder="ex: 3000" />
+      </div>
+      <div class="field">
+        <label for="saldo-data">Data da recarga</label>
+        <input type="date" id="saldo-data" />
+      </div>
+      <div class="modal-actions">
+        <button id="saldo-clear" class="btn-ghost">Remover</button>
+        <button id="saldo-cancel" class="btn-ghost">Cancelar</button>
+        <button id="saldo-save" class="btn-primary">Salvar</button>
+      </div>
+    </div>
+  </div>
 
   <footer class="footer">
     O token é guardado apenas no seu navegador e enviado direto ao backend para consultar a API do Meta.

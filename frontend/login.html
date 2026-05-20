@@ -1,0 +1,38 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Entrar — Dashboard Meta Ads</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body class="auth-body">
+  <div class="auth-card">
+    <div class="auth-brand">
+      <span class="logo">◆</span>
+      <h1>Dashboard Meta Ads</h1>
+    </div>
+    <p class="auth-sub">Entre com sua conta de funcionário</p>
+
+    <form id="login-form" class="auth-form">
+      <div class="field">
+        <label for="login-email">E-mail</label>
+        <input type="email" id="login-email" autocomplete="email" required />
+      </div>
+      <div class="field">
+        <label for="login-password">Senha</label>
+        <input type="password" id="login-password" autocomplete="current-password" required />
+      </div>
+      <button type="submit" id="login-btn" class="btn-primary auth-btn">Entrar</button>
+    </form>
+
+    <p id="msg" class="auth-msg"></p>
+
+    <p class="auth-foot">
+      Acesso de administrador? <a href="register.html">Cadastrar funcionário</a>
+    </p>
+  </div>
+
+  <script src="auth.js"></script>
+</body>
+</html>
